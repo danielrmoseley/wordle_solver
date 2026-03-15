@@ -4,6 +4,16 @@ from dash.dependencies import Input, Output, State
 import dash_bootstrap_components as dbc
 import random
 from collections import Counter
+import nltk
+
+# Download word frequency data (runs only once)
+try:
+    nltk.data.find('corpora/brown')
+except LookupError:
+    nltk.download('brown')
+
+from nltk.corpus import brown
+from nltk.probability import FreqDist
 
 # --- App Initialization ---
 # Initialize the Dash app without external stylesheets, will add dynamically
@@ -14,10 +24,23 @@ server = app.server
 # Load the word list from a local file. This list should contain all possible Wordle guesses.
 try:
     with open('wordle_words.txt', 'r') as f:
-        all_five_letter_words = [line.strip() for line in f.readlines()]
+        all_five_letter_words = [line.strip().lower() for line in f.readlines()]
 except FileNotFoundError:
     # Fallback if the file is missing
     all_five_letter_words = ["apple", "braid", "rates", "hasty", "nasty"]
+
+# Load word frequency data from the Brown corpus
+brown_words = brown.words()
+word_freq = FreqDist(brown_words)
+
+# Create a frequency rank dictionary for 5-letter words
+word_frequency_rank = {}
+five_letter_freq = [(w.lower(), f) for w, f in word_freq.items() if len(w) == 5]
+five_letter_freq.sort(key=lambda x: x[1], reverse=True)
+max_frequency = five_letter_freq[0][1] if five_letter_freq else 1
+
+for i, (word, freq) in enumerate(five_letter_freq):
+    word_frequency_rank[word] = freq / max_frequency  # Normalize to 0-1
 
 # For the initial state, we can use the same comprehensive list.
 common_five_letter_words = all_five_letter_words
@@ -108,7 +131,9 @@ def filter_word_list(word_list, guesses):
 def get_next_guess(word_list):
     """
     Determines the best next word to guess from the remaining possibilities.
-    It scores words based on the frequency of their letters in the remaining list.
+    It scores words based on:
+    1. The frequency of their letters in the remaining list (letter frequency)
+    2. The commonality of the word in English language (word frequency)
     """
     if not word_list:
         return None
@@ -121,9 +146,18 @@ def get_next_guess(word_list):
     
     # Score each word in the remaining list to find the most informative guess
     for word in word_list:
-        score = sum(letter_counts[letter] for letter in set(word))
-        if score > max_score:
-            max_score = score
+        # Letter frequency score: sum of how common each unique letter is in remaining words
+        letter_score = sum(letter_counts[letter] for letter in set(word))
+        
+        # Word frequency score: words in the Brown corpus get a bonus based on their frequency
+        # Words not in the corpus get a score of 0
+        word_frequency_bonus = word_frequency_rank.get(word, 0)
+        
+        # Blend both factors: 70% letter frequency, 30% word frequency
+        combined_score = (letter_score * 0.7) + (word_frequency_bonus * 1000 * 0.3)
+        
+        if combined_score > max_score:
+            max_score = combined_score
             best_word = word
             
     return best_word
