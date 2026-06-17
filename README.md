@@ -5,7 +5,9 @@ A smart, web-based tool to help you solve New York Times Wordle puzzles with opt
 ## Features
 
 - **Intelligent Word Filtering**: Uses advanced logic to eliminate impossible words based on your guesses
-- **Optimal Recommendations**: Suggests the best next word to maximize information gain
+- **Most-Likely Answer Ranking**: Ranks the remaining words by how common they are in everyday English (via the self-contained `wordfreq` data) and shows each one's likelihood with a visual bar
+- **Optimal Recommendations**: A strong information-rich opener, then the single most likely answer once clues narrow the field
+- **Interactive Wordle Tiles**: Type your guess and tap each tile to cycle its colour — just like the real game
 - **Clean, Professional UI**: Beautiful light and dark mode support
 - **Responsive Design**: Works seamlessly on desktop and tablet devices
 - **Real-time Feedback**: Instantly updates suggestions as you input results
@@ -160,6 +162,7 @@ wordle_solver/
 See `requirements.txt` for the complete list:
 - dash
 - dash-bootstrap-components
+- wordfreq (provides offline English word-frequency data for likelihood ranking)
 - flask (included with Dash)
 
 ## Disclaimer
